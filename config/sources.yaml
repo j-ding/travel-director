@@ -1,0 +1,117 @@
+# Travel Director source registry. Static settings only; runtime health lives in the database.
+# Reload without restart: POST /admin/sources/reload. Secrets are never written here: use auth: env:VAR.
+# Pollable types: rss, imap, reddit (one scheduler job each, every poll_minutes).
+# type: api sources are providers used on demand (they spend quota), never polled.
+# parser: flight_deal_title | deal_line | none  (rss only)
+sources:
+  the_flight_deal:
+    name: The Flight Deal
+    category: flights
+    type: rss
+    url: https://www.theflightdeal.com/feed/
+    enabled: true
+    priority: high
+    poll_minutes: 30
+    coverage: {regions: [north_america_origin], cabins: [economy, premium_economy, business]}
+    auth: none
+    restrictions: "Respect robots.txt; poll no more than every 30 min"
+    status: verified
+    parser: flight_deal_title
+    default_origin_country: US   # its origins are US cities; used to disambiguate names like "San Jose"
+
+  secret_flying:
+    name: Secret Flying
+    category: flights
+    type: rss
+    url: https://www.secretflying.com/feed/
+    enabled: false            # Dec 2026: /feed/ serves an HTML page with a bot challenge, not RSS. Not bypassed.
+    priority: high            # Use its newsletter -> Intelligence Inbox instead. Re-test from the NAS with
+    poll_minutes: 30          #   POST /admin/sources/secret_flying/poll?force=true
+    auth: none
+    restrictions: "Do not defeat bot protection"
+    status: likely
+    parser: deal_line
+
+  frequent_miler:
+    name: Frequent Miler (transfer bonuses)
+    category: news
+    type: rss
+    url: https://frequentmiler.com/feed/
+    enabled: true             # transfer-bonus / award timing signals (no price leads)
+    priority: normal
+    poll_minutes: 120
+    auth: none
+    status: verified
+    parser: none
+
+  doctor_of_credit:
+    name: Doctor of Credit
+    category: news
+    type: rss
+    url: https://www.doctorofcredit.com/feed/
+    enabled: false
+    priority: low
+    poll_minutes: 180
+    auth: none
+    status: verified
+    parser: none
+
+  intelligence_inbox:
+    name: Travel Intelligence Inbox
+    category: inbox
+    type: imap
+    enabled: true             # stays off until INBOX_IMAP_PASSWORD (+ host/user) are in .env
+    priority: high
+    poll_minutes: 30
+    auth: env:INBOX_IMAP_PASSWORD
+    status: likely
+    folder: INBOX
+    senders:                  # sender domain -> publisher label (unknown domains keep their domain)
+      secretflying.com: Secret Flying
+      going.com: Going
+      jacksflightclub.com: Jack's Flight Club
+      dollarflightclub.com: Dollar Flight Club
+      travelpirates.com: TravelPirates
+      travelzoo.com: Travelzoo
+      secretescapes.com: Secret Escapes
+      luxuryescapes.com: Luxury Escapes
+
+  reddit_traveldeals:
+    name: Reddit r/TravelDeals + r/awardtravel
+    category: community
+    type: reddit
+    enabled: true             # stays off until REDDIT_CLIENT_ID + REDDIT_CLIENT_SECRET are in .env
+    priority: normal
+    poll_minutes: 60
+    auth: env:REDDIT_CLIENT_SECRET
+    restrictions: "Reddit Data API terms; script app; respect rate limits"
+    status: likely
+    subreddits: [TravelDeals, awardtravel]
+    parse_subreddits: [TravelDeals]   # awardtravel is kept as signals only
+
+  serpapi:
+    name: SerpApi (Google Flights / Hotels)
+    category: flights
+    type: api
+    enabled: true             # verification only, on demand; 250 searches/month free
+    priority: high
+    auth: env:SERPAPI_API_KEY
+    status: likely
+
+  duffel:
+    name: Duffel
+    category: flights
+    type: api
+    enabled: false            # small per-search cost
+    priority: normal
+    auth: env:DUFFEL_API_KEY
+    status: likely
+
+  seats_aero:
+    name: Seats.aero
+    category: award_travel
+    type: api
+    enabled: false            # paid (Pro); off by default
+    priority: high
+    auth: env:SEATS_AERO_API_KEY
+    status: paid
